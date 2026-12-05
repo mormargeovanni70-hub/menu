@@ -108,6 +108,13 @@ select:focus{border-color:var(--accent);outline:none}
 select.err{border-color:#E4372A}
 .err-msg{color:#FF8A7A;font-weight:700;font-size:.88rem}
 .closed-note{background:var(--surface);border:2px solid #E4372A;border-radius:12px;padding:12px 14px;font-weight:600;margin:0}
+.custom{grid-column:1 / -1;border-top:1px dashed var(--line);padding-top:8px}
+.custom summary{cursor:pointer;font-weight:700;color:var(--gold);min-height:40px;display:flex;align-items:center;gap:6px}
+.custom summary span{color:var(--muted);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding-block:6px 4px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:2px solid var(--line);border-radius:99px;font-weight:600;font-size:.9rem;cursor:pointer}
+.chip input{accent-color:var(--accent);width:18px;height:18px}
+.chip:has(input:checked){border-color:var(--accent);background:var(--bg)}
 .hours{display:block;margin-top:10px;color:var(--fg);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -205,17 +212,17 @@ select.err{border-color:#E4372A}
 const WHATSAPP = "522216701499";
 
 const MENU = [
-  { id:"hamburguesas", title:"Hamburguesas", combo:true, items:[
+  { id:"hamburguesas", title:"Hamburguesas", combo:true, custom:true, items:[
     {id:"h-sen", name:"Sencilla", price:70},
-    {id:"h-haw", name:"Hawaiana", price:85},
+    {id:"h-haw", name:"Hawaiana", price:85, blanco:true},
     {id:"h-dob", name:"Doble", price:120},
-    {id:"h-arr", name:"Arrachera", price:130, badge:"La favorita"},
-    {id:"h-cue", name:"Cuernito", price:60},
+    {id:"h-arr", name:"Arrachera", price:130, badge:"La favorita", blanco:true},
+    {id:"h-cue", name:"Cuernito", price:60, blanco:true, sinAmarillo:true},
   ]},
-  { id:"hotdogs", title:"Hot-Dogs", combo:true, items:[
+  { id:"hotdogs", title:"Hot-Dogs", combo:true, custom:true, items:[
     {id:"d-sen", name:"Hot-dog sencillo", price:35},
-    {id:"d-haw", name:"Hot-dog hawaiano", price:65},
-    {id:"d-arr", name:"Hot-dog arrachero", price:85},
+    {id:"d-haw", name:"Hot-dog hawaiano", price:65, blanco:true},
+    {id:"d-arr", name:"Hot-dog arrachero", price:85, blanco:true},
   ]},
   { id:"compartir", title:"Pa' compartir", items:[
     {id:"c-ali", name:"Alitas", price:85, combo:true, sauces:["BBQ","BBQ picante","Mango habanero","Búfalo","Habanero","Tamarindo habanero","Philadelphia jalapeño","Naturales"]},
@@ -225,6 +232,11 @@ const MENU = [
   ]},
 ];
 const COMBO_EXTRA = 30;
+// Opciones para personalizar hamburguesas y hot-dogs (puedes agregar o quitar)
+const SIN = ["Sin jitomate","Sin cebolla","Sin picante","Sin verdura","Sin catsup","Sin mayonesa","Sin mostaza"];
+const SIN_AMARILLO = "Sin queso amarillo";          // solo hamburguesas
+const SIN_BLANCO = "Sin queso blanco (mozzarella)"; // solo productos con blanco:true
+function sinFor(it){ return [...SIN, ...(it.cat === "Hamburguesas" && !it.sinAmarillo ? [SIN_AMARILLO] : []), ...(it.blanco ? [SIN_BLANCO] : [])]; }
 // Horario (hora del centro de México). Días: 0=domingo, 1=lunes ... 6=sábado. Miércoles (3) cerrado.
 const OPEN_DAYS = [0,1,2,4,5,6];
 const OPEN_MIN = 17*60 + 30;  // 5:30 pm
@@ -258,7 +270,7 @@ function updateStatus(){
   document.getElementById("waHint").hidden = !isOpen;
   if (typeof updateWa === "function") updateWa();
 }
-const byId = {}; MENU.forEach(s => s.items.forEach(i => byId[i.id] = {...i, combo: i.combo || s.combo, cat: s.title}));
+const byId = {}; MENU.forEach(s => s.items.forEach(i => byId[i.id] = {...i, combo: i.combo || s.combo, custom: s.custom, cat: s.title}));
 const money = n => "$" + n.toLocaleString("es-MX");
 let cart = {}; // key -> qty ; key = id or id+"|c"
 
@@ -281,6 +293,9 @@ function renderMenu(){
         ${i.sauces ? `<label class="sauce" for="sx-${i.id}">Elige tu salsa
           <select id="sx-${i.id}"><option value="">Selecciona una salsa…</option>${i.sauces.map(s => `<option>${esc(s)}</option>`).join("")}</select>
           <span class="err-msg" id="sxe-${i.id}" hidden>Elige una salsa antes de agregar.</span></label>` : ""}
+        ${it.custom ? `<details class="custom"><summary>¿Cómo la quieres? <span>(opcional)</span></summary>
+          <div class="chips">${sinFor(it).map((o, n) => `<label class="chip" for="ex-${i.id}-${n}"><input type="checkbox" id="ex-${i.id}-${n}" data-ex="${i.id}" value="${esc(o)}"> ${esc(o)}</label>`).join("")}</div>
+        </details>` : ""}
         </div>`;
     });
     html += `</div></section>`;
@@ -296,9 +311,9 @@ function renderMenu(){
 }
 
 function lineInfo(key){
-  const [id, c, sauce] = key.split("|"); const it = byId[id];
+  const [id, c, sauce, ex] = key.split("|"); const it = byId[id];
   const isCombo = c === "c";
-  return { it, isCombo, sauce: sauce || "", unit: it.price + (isCombo ? COMBO_EXTRA : 0) };
+  return { it, isCombo, sauce: sauce || "", ex: ex ? ex.split(",") : [], unit: it.price + (isCombo ? COMBO_EXTRA : 0) };
 }
 function totals(){
   let n = 0, t = 0;
@@ -317,8 +332,8 @@ function update(){
   const lines = document.getElementById("lines");
   const keys = Object.keys(cart);
   lines.innerHTML = keys.length ? keys.map(k => {
-    const {it, isCombo, sauce, unit} = lineInfo(k);
-    const extra = [sauce ? "Salsa " + sauce : "", isCombo ? "Combo con papas" : ""].filter(Boolean).join(" · ");
+    const {it, isCombo, sauce, ex, unit} = lineInfo(k);
+    const extra = [sauce ? "Salsa " + sauce : "", isCombo ? "Combo con papas" : "", ...ex].filter(Boolean).join(" · ");
     return `<div class="line"><div class="t">${esc(it.name)}${extra?`<small>${esc(extra)}</small>`:""}</div>
       <div class="qty"><button type="button" data-dec="${k}" aria-label="Quitar uno">−</button><span>${cart[k]}</span><button type="button" data-inc="${k}" aria-label="Agregar uno">+</button></div>
       <div class="lp">${money(unit*cart[k])}</div></div>`;
@@ -335,8 +350,8 @@ function buildMessage(){
   const notes = document.getElementById("cNotes").value.trim();
   let m = "¡Hola! Quiero hacer un pedido 🍔\n\n";
   for (const k in cart){
-    const {it, isCombo, sauce, unit} = lineInfo(k);
-    const extra = [sauce ? "salsa " + sauce : "", isCombo ? "combo con papas" : ""].filter(Boolean).join(", ");
+    const {it, isCombo, sauce, ex, unit} = lineInfo(k);
+    const extra = [sauce ? "salsa " + sauce : "", isCombo ? "combo con papas" : "", ...ex.map(x => x.toLowerCase())].filter(Boolean).join(", ");
     m += `• ${cart[k]} x ${it.name}${extra?` (${extra})`:""} — ${money(unit*cart[k])}\n`;
   }
   m += `\n*Total: ${money(t)}*\n`;
@@ -365,9 +380,13 @@ document.addEventListener("click", e => {
     if (sx && !sx.value){
       sx.classList.add("err"); document.getElementById("sxe-"+id).hidden = false; sx.focus(); return;
     }
-    const key = id + "|" + (cb && cb.checked ? "c" : "") + "|" + (sx ? sx.value : "");
+    const exBoxes = [...document.querySelectorAll(`input[data-ex="${id}"]`)];
+    const ex = exBoxes.filter(x => x.checked).map(x => x.value).join(",");
+    const key = id + "|" + (cb && cb.checked ? "c" : "") + "|" + (sx ? sx.value : "") + "|" + ex;
     cart[key] = (cart[key]||0) + 1;
     if (cb) cb.checked = false;
+    exBoxes.forEach(x => x.checked = false);
+    const det = add.closest(".item").querySelector("details"); if (det) det.open = false;
     if (sx){ sx.value = ""; }
     add.textContent = "✓ Agregado"; add.classList.remove("added"); void add.offsetWidth; add.classList.add("added");
     setTimeout(()=>{ add.textContent = "+ Agregar"; }, 900);
