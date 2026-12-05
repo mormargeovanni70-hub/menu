@@ -181,7 +181,7 @@ footer .hand{font-family:var(--hand);color:var(--accent);font-size:1.4rem;displa
 
 <script>
 // ⚙️ Pon aquí tu número de WhatsApp con lada de país, solo números. Ej. México: "5215512345678"
-const WHATSAPP = "522231527782";
+const WHATSAPP = "522216701499";
 
 const MENU = [
   { id:"hamburguesas", title:"Hamburguesas", combo:true, items:[
@@ -247,7 +247,7 @@ function totals(){
   for (const k in cart){ n += cart[k]; t += cart[k] * lineInfo(k).unit; }
   return {n, t};
 }
-function save(){ try{ localStorage.setItem("bm-cart", JSON.stringify(cart)); }catch(e){} }
+function save(){ try{ localStorage.removeItem("bm-cart"); }catch(e){} }
 function load(){ try{ const c = JSON.parse(localStorage.getItem("bm-cart")||"{}"); if(c && typeof c==="object"){ for(const k in c){ if(byId[k.split("|")[0]] && c[k]>0) cart[k]=c[k]; } } }catch(e){} }
 
 function update(){
@@ -319,7 +319,7 @@ document.querySelectorAll("input[name=mode]").forEach(r => r.addEventListener("c
   document.getElementById("addrWrap").hidden = document.getElementById("mPick").checked; updateWa();
 }));
 
-renderMenu(); load(); update();
+renderMenu(); update();
 </script>
 </body>
 </html>
